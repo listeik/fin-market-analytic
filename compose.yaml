@@ -1,0 +1,54 @@
+name: flowboard
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5532}:5432"
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB:-market_analytics}"
+      POSTGRES_USER: "${POSTGRES_USER:-market_analytics}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-market-analytics-local}"
+    volumes:
+      - market-analytics-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+    shm_size: 128mb
+
+  market-analytics:
+    image: flowboard-market-analytics:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    environment:
+      INVEST_TOKEN: "${INVEST_TOKEN:-}"
+      JDBC_DATABASE_URL: "jdbc:postgresql://postgres:5432/${POSTGRES_DB:-market_analytics}"
+      POSTGRES_USER: "${POSTGRES_USER:-market_analytics}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-market-analytics-local}"
+      T_INVEST_WATCHLIST: "${T_INVEST_WATCHLIST:-SBER,GAZP,LKOH,YDEX,ROSN}"
+      T_INVEST_ORDER_BOOK_DEPTH: "${T_INVEST_ORDER_BOOK_DEPTH:-10}"
+      T_INVEST_MAX_SUBSCRIPTIONS: "${T_INVEST_MAX_SUBSCRIPTIONS:-10}"
+      STORAGE_METRICS_SAMPLE_INTERVAL: "${STORAGE_METRICS_SAMPLE_INTERVAL:-5s}"
+      STORAGE_ORDER_BOOK_SAMPLE_INTERVAL: "${STORAGE_ORDER_BOOK_SAMPLE_INTERVAL:-30s}"
+      JAVA_TOOL_OPTIONS: "${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    stop_grace_period: 15s
+
+volumes:
+  market-analytics-postgres-data:
