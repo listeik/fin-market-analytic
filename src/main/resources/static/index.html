@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Аналитика российских акций на данных T-Invest API">
+    <title>Flowboard — аналитика российского рынка</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="shell">
+    <aside class="sidebar">
+        <div class="brand">
+            <span class="brand-mark">F</span>
+            <div><strong>flowboard</strong><small>market intelligence</small></div>
+        </div>
+
+        <label class="search">
+            <span>⌕</span>
+            <input id="stock-search" type="search" placeholder="Тикер или компания" autocomplete="off">
+            <kbd>/</kbd>
+        </label>
+
+        <div class="sidebar-label">Акции MOEX</div>
+        <nav id="stock-list" class="stock-list" aria-label="Список акций"></nav>
+
+        <div class="source-card">
+            <div class="source-row"><span id="source-dot" class="source-dot"></span><strong id="source-mode">Загрузка</strong></div>
+            <p id="source-copy">Проверяем источник данных…</p>
+            <small>Только чтение · торговых операций нет</small>
+        </div>
+    </aside>
+
+    <aside class="watchlist-panel" aria-label="Отслеживаемые акции">
+        <div class="watchlist-head">
+            <div>
+                <span class="watchlist-kicker">Мой список</span>
+                <h2>Отслеживаю</h2>
+            </div>
+            <span id="watchlist-count" class="watchlist-count">0</span>
+        </div>
+        <div id="watchlist" class="watchlist"></div>
+        <p class="watchlist-help">Добавляйте бумаги кнопкой «+» в общем списке. Выбор сохранится после перезапуска.</p>
+    </aside>
+
+    <main class="workspace">
+        <header class="topbar">
+            <div>
+                <div class="eyebrow"><span id="market-status" class="live-dot"></span> <span id="connection-label">ПОДКЛЮЧЕНИЕ</span></div>
+                <div class="instrument-line">
+                    <h1 id="ticker">—</h1>
+                    <span id="company-name">Выберите инструмент</span>
+                    <span id="class-code" class="pill">MOEX</span>
+                </div>
+            </div>
+            <div class="price-block">
+                <span class="price-label">Последняя цена</span>
+                <strong id="last-price">—</strong>
+                <small id="updated-at">Нет данных</small>
+            </div>
+        </header>
+
+        <section class="metrics" aria-label="Основные показатели">
+            <article class="metric-card">
+                <div class="metric-label">Лучший bid / ask <button class="hint" title="Лучшие цены покупки и продажи">?</button></div>
+                <strong><span id="best-bid">—</span><i>/</i><span id="best-ask">—</span></strong>
+                <small id="spread-caption">Спред —</small>
+            </article>
+            <article class="metric-card accent-card">
+                <div class="metric-label">Дисбаланс стакана <button class="hint" title="(объём bid − объём ask) / общий объём">?</button></div>
+                <strong id="imbalance">—</strong>
+                <div class="balance-track"><span id="balance-fill"></span></div>
+                <small id="balance-caption">Равновесие спроса и предложения</small>
+            </article>
+            <article class="metric-card">
+                <div class="metric-label">Microprice <button class="hint" title="Цена, взвешенная объёмом первого уровня стакана">?</button></div>
+                <strong id="microprice">—</strong>
+                <small>Краткосрочная оценка давления</small>
+            </article>
+            <article class="metric-card">
+                <div class="metric-label">CVD, лотов <button class="hint" title="Накопленная разница объёма покупок и продаж с запуска">?</button></div>
+                <strong id="cvd">—</strong>
+                <small><span id="buy-volume">0</span> buy · <span id="sell-volume">0</span> sell</small>
+            </article>
+        </section>
+
+        <section class="dashboard-grid">
+            <article class="panel chart-panel">
+                <div class="panel-head">
+                    <div><h2>Цена и объём</h2><p>Свечи T‑Invest · поток в реальном времени</p></div>
+                    <div class="legend"><span class="up"></span> Рост <span class="down"></span> Снижение</div>
+                </div>
+                <div class="chart-wrap">
+                    <canvas id="price-chart" aria-label="Свечной график"></canvas>
+                    <div id="chart-empty" class="chart-empty">Ожидаем свечи…</div>
+                </div>
+            </article>
+
+            <article class="panel book-panel">
+                <div class="panel-head">
+                    <div><h2>Стакан</h2><p id="book-caption">Глубина 10 · объём в лотах</p></div>
+                    <span id="book-quality" class="quality">—</span>
+                </div>
+                <div class="book-header"><span>Bid</span><span>Цена</span><span>Ask</span></div>
+                <div id="order-book" class="order-book"><div class="empty">Ожидаем стакан…</div></div>
+            </article>
+
+            <article class="panel flow-panel">
+                <div class="panel-head">
+                    <div><h2>Поток объёма</h2><p>Покупки против продаж с запуска сессии</p></div>
+                </div>
+                <div class="flow-summary">
+                    <div><span>Покупки</span><strong id="flow-buy">0</strong></div>
+                    <div><span>Продажи</span><strong id="flow-sell">0</strong></div>
+                </div>
+                <div class="flow-bar"><span id="flow-buy-bar"></span><span id="flow-sell-bar"></span></div>
+                <p id="flow-comment" class="flow-comment">Пока нет совершённых сделок.</p>
+            </article>
+
+            <article class="panel tape-panel">
+                <div class="panel-head">
+                    <div><h2>Лента сделок</h2><p>Последние биржевые принты</p></div>
+                    <span class="pulse-label"><i></i> stream</span>
+                </div>
+                <div class="tape-header"><span>Время</span><span>Цена</span><span>Лоты</span><span>Сторона</span></div>
+                <div id="trade-tape" class="trade-tape"><div class="empty">Ожидаем сделки…</div></div>
+            </article>
+        </section>
+
+        <footer>
+            <span>Данные предназначены для личной аналитики и не являются инвестиционной рекомендацией.</span>
+            <span id="footer-mode">Источник: —</span>
+        </footer>
+    </main>
+</div>
+
+<div id="toast" class="toast" role="status"></div>
+<script src="/app.js"></script>
+</body>
+</html>
